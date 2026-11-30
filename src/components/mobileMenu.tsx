@@ -41,7 +41,8 @@ export default function MobileMenu({
   };
 
   const activePlan = plan || currentPlan || PlanType.BRONZE;
-  const isSilver = activePlan === PlanType.SILVER;
+  const hasWhatsappSupport =
+    activePlan === PlanType.SILVER || activePlan === PlanType.GOLD;
 
   return (
     <>
@@ -149,9 +150,9 @@ export default function MobileMenu({
                 <BiHelpCircle className="w-3.5 h-3.5" /> Suporte do Sistema
               </p>
 
-              {isSilver ? (
+              {hasWhatsappSupport ? (
                 <a
-                  href={`https://wa.me/${SUPPORT_WHATSAPP}?text=Ol%C3%A1!%20Sou%20cliente%20do%20Barber-Pro%20e%20preciso%20de%20suporte.`}
+                  href={`https://wa.me/${SUPPORT_WHATSAPP}?text=Ol%C3%A1!%20Sou%20cliente%20do%20BarberPro%20e%20preciso%20de%20suporte.`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full flex items-center justify-center gap-2 bg-emerald-600/90 hover:bg-emerald-500 text-white font-bold rounded-xl px-4 py-2 text-xs transition-all shadow-md cursor-pointer"
@@ -161,7 +162,7 @@ export default function MobileMenu({
                 </a>
               ) : (
                 <a
-                  href={`mailto:${SUPPORT_EMAIL}?subject=Suporte%20Barber-Pro%20(Plano%20Bronze)`}
+                  href={`mailto:${SUPPORT_EMAIL}?subject=Suporte%20BarberPro%20(Plano%20Solo)`}
                   className="w-full flex items-center justify-center gap-2 bg-neutral-800/80 hover:bg-neutral-700 text-neutral-300 font-semibold rounded-xl px-4 py-2 text-xs transition-all border border-neutral-700/50 cursor-pointer"
                 >
                   <CgMail className="w-4 h-4 text-amber-500" />

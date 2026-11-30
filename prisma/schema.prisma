@@ -18,6 +18,7 @@ enum Role {
 enum PlanType {
   BRONZE
   SILVER
+  GOLD
 }
 
 enum SubscriptionStatus {

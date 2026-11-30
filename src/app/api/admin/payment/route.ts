@@ -19,7 +19,7 @@ function renderHtmlResponse(
     <head>
       <meta charset="UTF-8">
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>${title} - BarberPro IA</title>
+      <title>${title} - BarberPro</title>
       <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
       <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -97,7 +97,7 @@ function renderHtmlResponse(
           <span class="badge">Barbearia: <strong>${shopName}</strong></span>
         </div>
         <div class="footer">
-          BarberPro IA • Painel Administrativo
+          BarberPro • Painel Administrativo
         </div>
       </div>
     </body>
@@ -150,6 +150,7 @@ export async function GET(req: Request) {
       prisma.shop.update({
         where: { id: payment.shopId },
         data: {
+          plan: payment.plan,
           subscriptionStatus: SubscriptionStatus.ACTIVE,
           subscriptionEnd: nextExpiration,
           paymentClaimedAt: null,

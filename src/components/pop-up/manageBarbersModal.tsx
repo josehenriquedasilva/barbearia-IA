@@ -32,14 +32,8 @@ export default function ManageBarbersModal({
   const [success, setSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  const limits = PLAN_LIMITS[plan] || {
-    maxBarbers: plan === "SILVER" ? 4 : 2,
-    label: plan,
-  };
-
-  const [isLimitReached] = useState(
-    () => currentBarbersCount >= limits.maxBarbers,
-  );
+  const limits = PLAN_LIMITS[plan] ?? PLAN_LIMITS[PlanType.BRONZE];
+  const isLimitReached = currentBarbersCount >= limits.maxBarbers;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,9 +113,7 @@ export default function ManageBarbersModal({
                   Seu plano <strong>{limits.label}</strong> permite até{" "}
                   <strong>
                     {limits.maxBarbers}{" "}
-                    {(limits.maxBarbers as number) === 1
-                      ? "barbeiro"
-                      : "barbeiros"}
+                    {limits.maxBarbers === 1 ? "barbeiro" : "barbeiros"}
                   </strong>
                   . Faça upgrade para adicionar mais profissionais.
                 </p>

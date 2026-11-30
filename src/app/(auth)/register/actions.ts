@@ -110,8 +110,13 @@ export async function registerShop(
   try {
     const rawPhone = phone.replace(/\D/g, "");
     const hashedPassword = await bcrypt.hash(password, 10);
+    const normalizedPlan = plan?.toUpperCase();
     const selectedPlan =
-      plan?.toUpperCase() === "SILVER" ? PlanType.SILVER : PlanType.BRONZE;
+      normalizedPlan === "GOLD"
+        ? PlanType.GOLD
+        : normalizedPlan === "SILVER"
+          ? PlanType.SILVER
+          : PlanType.BRONZE;
 
     const trialEndDate = new Date();
     trialEndDate.setDate(trialEndDate.getDate() + 7);

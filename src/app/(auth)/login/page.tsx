@@ -15,23 +15,27 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [failedAttempts, setFailedAttempts] = useState(5);
+  const [failedAttempts, setFailedAttempts] = useState(0);
   const [lockoutTime, setLockoutTime] = useState(0);
 
   const router = useRouter();
 
   useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (lockoutTime > 0) {
-      timer = setInterval(() => {
-        setLockoutTime((prev) => prev - 1);
-      }, 1000);
-    } else if (lockoutTime === 0 && failedAttempts >= 5) {
-      setFailedAttempts(0);
-      setError("");
-    }
+    if (lockoutTime <= 0) return;
+
+    const timer = setInterval(() => {
+      setLockoutTime((prev) => {
+        if (prev <= 1) {
+          setFailedAttempts(0);
+          setError("");
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
     return () => clearInterval(timer);
-  }, [lockoutTime, failedAttempts]);
+  }, [lockoutTime]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,7 +97,7 @@ export default function Login() {
           <div className="relative w-20 h-20 mb-4 flex items-center justify-center">
             <Image
               src="/logo.png"
-              alt="BarberPro IA Logo"
+              alt="BarberPro Agenda Logo"
               width={80}
               height={80}
               className="object-contain w-full h-full drop-shadow-md rounded-2xl"
@@ -102,10 +106,11 @@ export default function Login() {
           </div>
 
           <h1 className="text-neutral-50 text-3xl font-bold tracking-tight flex items-center gap-2 mb-2">
-            BarberPro{" "}
+            {" "}
             <span className="text-xs uppercase font-extrabold tracking-widest px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30 shadow-sm">
-              IA
+              Agenda
             </span>
+            BarberPro{" "}
           </h1>
 
           <p className="text-neutral-400 text-sm">
@@ -230,7 +235,7 @@ export default function Login() {
         </div>
 
         <p className="text-center text-neutral-500 text-xs mt-6">
-          BarberPro IA © 2026 - Sistema de Gerenciamento Inteligente
+          Agenda BarberPro © 2026 - Sistema de Agendamento e Gestão
         </p>
       </div>
     </div>

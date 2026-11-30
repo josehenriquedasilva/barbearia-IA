@@ -2,16 +2,19 @@ import { PlanType } from "@prisma/client";
 
 export const PLAN_LIMITS = {
   [PlanType.BRONZE]: {
-    maxBarbers: 2,
+    maxBarbers: 1,
     maxServices: 8,
-    hasIA: false,
-    label: "Bronze",
+    label: "Solo (Bronze)",
   },
   [PlanType.SILVER]: {
-    maxBarbers: 5,
+    maxBarbers: 3,
     maxServices: 16,
-    hasIA: true,
-    label: "Silver",
+    label: "Estúdio (Prata)",
+  },
+  [PlanType.GOLD]: {
+    maxBarbers: 5,
+    maxServices: 30,
+    label: "Equipe (Ouro)",
   },
 } as const;
 

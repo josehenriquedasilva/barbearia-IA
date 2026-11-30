@@ -232,7 +232,7 @@ export interface FormBarberProps {
   email: string;
   password: string;
   services: Service[];
-  plan: "BRONZE" | "SILVER";
+  plan: PlanType | "BRONZE" | "SILVER" | "GOLD";
   openingTime: string;
   closingTime: string;
   isClosedSunday: boolean;
