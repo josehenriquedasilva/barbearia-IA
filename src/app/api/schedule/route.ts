@@ -26,6 +26,7 @@ interface FlowState {
   step: FlowStep;
   serviceId?: number;
   barberId?: number;
+  anyBarber?: boolean;
   date?: string;
   period?: "MANHA" | "TARDE" | "NOITE";
   time?: string;
@@ -48,6 +49,11 @@ interface UpcomingDateItem {
   description: string;
   isClosed: boolean;
   closedReason?: string;
+}
+
+interface BarberOption {
+  id: number;
+  name: string;
 }
 
 const TZ = "America/Sao_Paulo";
@@ -218,6 +224,54 @@ function getUpcomingDates(
   }
 
   return results;
+}
+
+async function getSlotsForSelection(params: {
+  shopId: number;
+  dateStr: string;
+  durationMinutes: number;
+  barbers: BarberOption[];
+  barberId?: number;
+  anyBarber?: boolean;
+}): Promise<{ isClosed: boolean; times: string[] }> {
+  const { shopId, dateStr, durationMinutes, barbers, barberId, anyBarber } =
+    params;
+
+  if (anyBarber) {
+    const results = await Promise.all(
+      barbers.map((b) =>
+        getAvailableSlotsForDay(shopId, dateStr, b.id, durationMinutes),
+      ),
+    );
+
+    const anyOpen = results.some((r) => !r.isClosed);
+    if (!anyOpen) {
+      return { isClosed: true, times: [] };
+    }
+
+    const uniqueTimes = Array.from(
+      new Set(
+        results
+          .filter((r) => !r.isClosed)
+          .flatMap((r) => r.slots.map((s) => s.time)),
+      ),
+    ).sort((a, b) => timeToMinutes(a) - timeToMinutes(b));
+
+    return { isClosed: false, times: uniqueTimes };
+  }
+
+  const targetBarber = barbers.find((b) => b.id === barberId) || barbers[0];
+  const result = await getAvailableSlotsForDay(
+    shopId,
+    dateStr,
+    targetBarber.id,
+    durationMinutes,
+  );
+
+  return {
+    isClosed: result.isClosed,
+    times: result.slots.map((s) => s.time),
+  };
 }
 
 function classifySlotPeriod(time: string): "MANHA" | "TARDE" | "NOITE" {
@@ -477,19 +531,18 @@ export async function POST(request: Request) {
       const targetService =
         shopData.services.find((s) => s.id === currentState.serviceId) ||
         shopData.services[0];
-      const targetBarber =
-        shopData.barbers.find((b) => b.id === currentState.barberId) ||
-        shopData.barbers[0];
 
-      const slotsResult = await getAvailableSlotsForDay(
-        numericShopId,
+      const slotsResult = await getSlotsForSelection({
+        shopId: numericShopId,
         dateStr,
-        targetBarber.id,
-        targetService.durationMinutes,
-      );
+        durationMinutes: targetService.durationMinutes,
+        barbers: shopData.barbers,
+        barberId: currentState.barberId,
+        anyBarber: currentState.anyBarber,
+      });
 
-      const chosenSlot = slotsResult.slots.find((s) => s.time === timeStr);
-      if (slotsResult.isClosed || !chosenSlot) {
+      const isSlotAvailable = slotsResult.times.includes(timeStr);
+      if (slotsResult.isClosed || !isSlotAvailable) {
         const dateFormatted = dateStr.split("-").reverse().join("/");
         return promptTimeOrPeriodForDate(
           { ...currentState, time: undefined, period: undefined },
@@ -505,54 +558,77 @@ export async function POST(request: Request) {
         startAt.getTime() + durationWithInterval * 60000,
       );
 
+      const candidateBarbers: BarberOption[] = currentState.anyBarber
+        ? (() => {
+            if (!upcomingAppointment?.barberId) return shopData.barbers;
+            const preferred = shopData.barbers.find(
+              (b) => b.id === upcomingAppointment.barberId,
+            );
+            if (!preferred) return shopData.barbers;
+            return [
+              preferred,
+              ...shopData.barbers.filter((b) => b.id !== preferred.id),
+            ];
+          })()
+        : [
+            shopData.barbers.find((b) => b.id === currentState.barberId) ||
+              shopData.barbers[0],
+          ];
+
       try {
-        const finalAppointment = await prisma.$transaction(async (tx) => {
-          const existing = await tx.appointment.findFirst({
-            where: {
-              barberId: targetBarber.id,
-              status: "CONFIRMED",
-              NOT: { id: upcomingAppointment?.id },
-              AND: [
-                { startTime: { lt: endTime } },
-                { endTime: { gt: startAt } },
-              ],
-            },
-          });
+        const { finalAppointment, assignedBarber } = await prisma.$transaction(
+          async (tx) => {
+            for (const candidate of candidateBarbers) {
+              const existing = await tx.appointment.findFirst({
+                where: {
+                  barberId: candidate.id,
+                  status: "CONFIRMED",
+                  NOT: { id: upcomingAppointment?.id },
+                  AND: [
+                    { startTime: { lt: endTime } },
+                    { endTime: { gt: startAt } },
+                  ],
+                },
+              });
 
-          if (existing) {
+              if (existing) {
+                continue;
+              }
+
+              const saved = upcomingAppointment
+                ? await tx.appointment.update({
+                    where: { id: upcomingAppointment.id },
+                    data: {
+                      startTime: startAt,
+                      endTime: endTime,
+                      barberId: candidate.id,
+                      serviceId: targetService.id,
+                      status: "CONFIRMED",
+                      clientName,
+                    },
+                  })
+                : await tx.appointment.create({
+                    data: {
+                      clientName,
+                      clientPhone,
+                      shopId: shopData.id,
+                      barberId: candidate.id,
+                      serviceId: targetService.id,
+                      startTime: startAt,
+                      endTime: endTime,
+                    },
+                  });
+
+              return { finalAppointment: saved, assignedBarber: candidate };
+            }
+
             throw new Error("TIME_SLOT_TAKEN");
-          }
-
-          if (upcomingAppointment) {
-            return await tx.appointment.update({
-              where: { id: upcomingAppointment.id },
-              data: {
-                startTime: startAt,
-                endTime: endTime,
-                barberId: targetBarber.id,
-                serviceId: targetService.id,
-                status: "CONFIRMED",
-                clientName,
-              },
-            });
-          }
-
-          return await tx.appointment.create({
-            data: {
-              clientName,
-              clientPhone,
-              shopId: shopData.id,
-              barberId: targetBarber.id,
-              serviceId: targetService.id,
-              startTime: startAt,
-              endTime: endTime,
-            },
-          });
-        });
+          },
+        );
 
         const dateFormatted = dateStr.split("-").reverse().join("/");
         const barberInfo =
-          shopData.barbers.length > 1 ? ` com ${targetBarber.name}` : "";
+          shopData.barbers.length > 1 ? ` com ${assignedBarber.name}` : "";
         const baseSuccess = upcomingAppointment
           ? "Seu horário foi alterado com sucesso!"
           : "Agendamento realizado com sucesso!";
@@ -654,9 +730,10 @@ export async function POST(request: Request) {
         }
       }
 
-      if (!nextState.barberId) {
+      if (!nextState.barberId && !nextState.anyBarber) {
         if (shopData.barbers.length === 1) {
           nextState.barberId = shopData.barbers[0].id;
+          nextState.anyBarber = false;
         } else {
           const reply = buildChoiceMessage({
             text: `${greetingPrefix}Com qual profissional você prefere agendar?`,
@@ -721,18 +798,17 @@ export async function POST(request: Request) {
       const service =
         shopData.services.find((s) => s.id === nextState.serviceId) ||
         shopData.services[0];
-      const barber =
-        shopData.barbers.find((b) => b.id === nextState.barberId) ||
-        shopData.barbers[0];
 
-      const slotsResult = await getAvailableSlotsForDay(
-        numericShopId,
+      const slotsResult = await getSlotsForSelection({
+        shopId: numericShopId,
         dateStr,
-        barber.id,
-        service.durationMinutes,
-      );
+        durationMinutes: service.durationMinutes,
+        barbers: shopData.barbers,
+        barberId: nextState.barberId,
+        anyBarber: nextState.anyBarber,
+      });
 
-      if (slotsResult.isClosed || slotsResult.slots.length === 0) {
+      if (slotsResult.isClosed || slotsResult.times.length === 0) {
         const upcomingDates = getUpcomingDates(shopData, 7, 10).filter(
           (d) => d.dateStr !== dateStr,
         );
@@ -754,8 +830,11 @@ export async function POST(request: Request) {
       }
 
       const stepMinutes = service.durationMinutes + 10;
-      const allTimes = slotsResult.slots.map((s) => s.time);
-      const spacedAllTimes = pickSpacedTimes(allTimes, stepMinutes, 30);
+      const spacedAllTimes = pickSpacedTimes(
+        slotsResult.times,
+        stepMinutes,
+        30,
+      );
 
       if (spacedAllTimes.length > 10 && !selectedPeriod) {
         const morningTimes = spacedAllTimes.filter(
@@ -904,6 +983,7 @@ export async function POST(request: Request) {
           step: "SELECT_DATE",
           serviceId: serviceStillActive ? state.serviceId : undefined,
           barberId: state.barberId,
+          anyBarber: state.anyBarber,
           clientName: state.clientName,
         });
       }
@@ -966,6 +1046,7 @@ export async function POST(request: Request) {
           isRescheduling: true,
           clientName: upcomingAppointment?.clientName,
           barberId: upcomingAppointment?.barberId,
+          anyBarber: false,
           fixedDate: upcomingAppointment
             ? formatDateInSaoPauloISO(upcomingAppointment.startTime)
             : undefined,
@@ -1164,7 +1245,8 @@ export async function POST(request: Request) {
       if (normId === "brb_any" || normInput.includes("qualquer")) {
         return promptNextAfterServiceAndBarber({
           ...state,
-          barberId: shopData.barbers[0].id,
+          barberId: undefined,
+          anyBarber: true,
         });
       }
 
@@ -1175,7 +1257,7 @@ export async function POST(request: Request) {
 
       if (!matchedBarber) {
         return promptNextAfterServiceAndBarber(
-          { ...state, barberId: undefined },
+          { ...state, barberId: undefined, anyBarber: false },
           "Profissional inválido. ",
         );
       }
@@ -1183,6 +1265,7 @@ export async function POST(request: Request) {
       return promptNextAfterServiceAndBarber({
         ...state,
         barberId: matchedBarber.id,
+        anyBarber: false,
       });
     }
 

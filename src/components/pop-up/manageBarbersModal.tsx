@@ -34,6 +34,7 @@ export default function ManageBarbersModal({
 
   const limits = PLAN_LIMITS[plan] ?? PLAN_LIMITS[PlanType.BRONZE];
   const isLimitReached = currentBarbersCount >= limits.maxBarbers;
+  const isMaxPlan = plan === PlanType.GOLD;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,23 +110,33 @@ export default function ManageBarbersModal({
                 <h4 className="text-neutral-100 font-bold text-base">
                   Limite de Barbeiros Atingido
                 </h4>
-                <p className="text-neutral-400 text-xs mt-1 leading-relaxed">
-                  Seu plano <strong>{limits.label}</strong> permite até{" "}
-                  <strong>
-                    {limits.maxBarbers}{" "}
-                    {limits.maxBarbers === 1 ? "barbeiro" : "barbeiros"}
-                  </strong>
-                  . Faça upgrade para adicionar mais profissionais.
-                </p>
+                {isMaxPlan ? (
+                  <p className="text-neutral-400 text-xs mt-1 leading-relaxed">
+                    Seu plano <strong>{limits.label}</strong> já atingiu o
+                    limite máximo de{" "}
+                    <strong>{limits.maxBarbers} barbeiros</strong> cadastrados.
+                  </p>
+                ) : (
+                  <p className="text-neutral-400 text-xs mt-1 leading-relaxed">
+                    Seu plano <strong>{limits.label}</strong> permite até{" "}
+                    <strong>
+                      {limits.maxBarbers}{" "}
+                      {limits.maxBarbers === 1 ? "barbeiro" : "barbeiros"}
+                    </strong>
+                    . Faça upgrade para adicionar mais profissionais.
+                  </p>
+                )}
               </div>
 
-              <button
-                type="button"
-                onClick={handleUpgradeClick}
-                className="w-full bg-amber-600 hover:bg-amber-500 active:scale-95 text-neutral-950 font-bold py-3 px-4 rounded-xl text-xs transition-all cursor-pointer shadow-md"
-              >
-                Fazer Upgrade de Plano
-              </button>
+              {!isMaxPlan && (
+                <button
+                  type="button"
+                  onClick={handleUpgradeClick}
+                  className="w-full bg-amber-600 hover:bg-amber-500 active:scale-95 text-neutral-950 font-bold py-3 px-4 rounded-xl text-xs transition-all cursor-pointer shadow-md"
+                >
+                  Fazer Upgrade de Plano
+                </button>
+              )}
             </div>
           ) : (
             <>

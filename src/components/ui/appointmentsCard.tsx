@@ -10,21 +10,21 @@ export default function AppointmentsCard({
   appointment,
   onOpenCancelModal,
 }: AppointmentCardProps) {
-  const [isPastTime, setIsPastTime] = useState(false);
+  const [, setTick] = useState(0);
 
   useEffect(() => {
     if (appointment.status !== "CONFIRMED") return;
 
-    const endTime = new Date(appointment.endTime).getTime();
-    const checkTime = () => {
-      const now = new Date().getTime();
-      if (now >= endTime) setIsPastTime(true);
-    };
+    const interval = setInterval(() => {
+      setTick((t) => t + 1);
+    }, 60000);
 
-    checkTime();
-    const interval = setInterval(checkTime, 60000);
     return () => clearInterval(interval);
-  }, [appointment]);
+  }, [appointment.status]);
+
+  const isPastTime =
+    appointment.status === "CONFIRMED" &&
+    new Date().getTime() >= new Date(appointment.endTime).getTime();
 
   const isActuallyCompleted = appointment.status === "COMPLETED" || isPastTime;
   const isConfirmed = appointment.status === "CONFIRMED" && !isPastTime;
@@ -33,72 +33,83 @@ export default function AppointmentsCard({
 
   return (
     <div
-      className={`bg-neutral-800/50 border border-neutral-700 
-      ${isConfirmed ? "hover:border-amber-600/50" : ""} 
-      ${isActuallyCompleted ? "border-green-900/30 bg-green-900/10 shadow-sm" : ""}
-      rounded-lg p-3 md:p-4 transition-all duration-300`}
+      className={`rounded-xl p-3.5 md:p-4 border transition-colors ${
+        isActuallyCompleted
+          ? "bg-green-950/15 border-green-900/35"
+          : isCanceled
+            ? "bg-neutral-900/60 border-neutral-800"
+            : "bg-neutral-800/50 border-neutral-700/80 hover:border-amber-600/50"
+      }`}
     >
-      <div className="flex flex-col sm:flex-row items-start justify-between gap-3 md:gap-4">
-        <div className="flex-1 space-y-3 w-full">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2">
-              <div
-                className={`${isActuallyCompleted ? "bg-green-600/20" : "bg-amber-600/10"} p-2 rounded transition-colors`}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-2.5 min-w-0 flex-1">
+          {/* Linha principal: Horário + Serviço + Status */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span
+                className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-md ${
+                  isActuallyCompleted
+                    ? "bg-green-900/40 text-green-300"
+                    : isCanceled
+                      ? "bg-neutral-800 text-neutral-400 line-through"
+                      : "bg-amber-600/15 text-amber-400 border border-amber-500/20"
+                }`}
               >
+                <BsClock className="w-3.5 h-3.5" />
+                {formatTime(appointment.startTime)}
+              </span>
+
+              <div className="flex items-center gap-1.5 text-sm md:text-base font-semibold text-neutral-100">
                 <BsScissors
-                  className={`w-4 h-4 ${isActuallyCompleted ? "text-green-500" : "text-amber-500"}`}
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    isActuallyCompleted ? "text-green-400" : "text-amber-500"
+                  }`}
                 />
-              </div>
-              <div>
-                <p
-                  className={`text-sm md:text-base text-neutral-50 ${isCanceled ? "line-through opacity-50" : ""}`}
+                <span
+                  className={isCanceled ? "line-through text-neutral-500" : ""}
                 >
                   {appointment.service.name}
-                </p>
-                <span className="text-xs text-neutral-400">
-                  R$ {appointment.service.price}
                 </span>
               </div>
+
+              <span className="text-xs text-neutral-400">
+                • R$ {appointment.service.price} (
+                {appointment.service.durationMinutes} min)
+              </span>
             </div>
 
             {isCanceled && (
-              <span className="text-[10px] uppercase font-bold tracking-wider bg-red-900/30 text-red-400 px-2 py-1 rounded">
+              <span className="text-[10px] uppercase font-bold tracking-wider bg-red-950/60 text-red-400 border border-red-800/50 px-2 py-0.5 rounded">
                 Cancelado
               </span>
             )}
             {isActuallyCompleted && (
-              <span className="text-[10px] uppercase font-bold tracking-wider bg-green-900/40 text-green-400 px-2 py-1 rounded border border-green-500/20">
+              <span className="text-[10px] uppercase font-bold tracking-wider bg-green-950/60 text-green-400 border border-green-700/40 px-2 py-0.5 rounded">
                 Concluído
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-3 md:gap-4 text-xs md:text-sm flex-wrap">
-            <div className="flex items-center gap-2 text-neutral-400">
-              <BsClock className="w-4 h-4" />
-              <span>{formatTime(appointment.startTime)}</span>
+          {/* Linha secundária: Cliente + Telefone */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-5 text-xs md:text-sm text-neutral-300">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <BiUser className="w-4 h-4 text-neutral-500 shrink-0" />
+              <span className="truncate font-medium">
+                {appointment.clientName}
+              </span>
             </div>
-            <div className="text-neutral-500">
-              {appointment.service.durationMinutes} min
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2 pt-2 border-t border-neutral-700">
-            <div className="flex items-center gap-2 text-xs md:text-sm">
-              <BiUser className="w-4 h-4 text-neutral-500" />
-              <span className="text-neutral-300">{appointment.clientName}</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs md:text-sm">
-              <BiPhone className="w-4 h-4 text-neutral-500" />
-              <span className="text-neutral-400">{formattedPhone}</span>
+            <div className="flex items-center gap-1.5 text-neutral-400">
+              <BiPhone className="w-4 h-4 text-neutral-500 shrink-0" />
+              <span>{formattedPhone}</span>
             </div>
           </div>
         </div>
 
         {isConfirmed && (
           <button
+            type="button"
             onClick={() => onOpenCancelModal?.(appointment)}
-            className="w-full sm:w-auto px-4 py-2 bg-red-600/10 hover:bg-red-600 hover:text-white text-red-400 rounded-lg transition-all border border-red-600/20 text-sm cursor-pointer"
+            className="w-full sm:w-auto px-3.5 py-2 bg-red-600/10 hover:bg-red-600 hover:text-white text-red-400 rounded-lg transition-all border border-red-600/25 text-xs font-semibold cursor-pointer shrink-0"
           >
             Cancelar
           </button>

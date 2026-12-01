@@ -14,6 +14,7 @@ import {
   BiQrScan,
   BiRefresh,
   BiStar,
+  BiTimeFive,
   BiX as BiCloseIcon,
 } from "react-icons/bi";
 
@@ -49,12 +50,11 @@ export default function SubscriptionModal({
   if (!isOpen) return null;
 
   const availablePlans = Object.keys(PLAN_DETAILS) as PlanType[];
-
   const otherPlans = availablePlans.filter((plan) => plan !== currentPlan);
-
   const currentPlanDetails: PlanDetail | undefined = PLAN_DETAILS[currentPlan];
 
   const isTrial = subscriptionStatus === "TRIAL";
+  const isPendingApproval = subscriptionStatus === "PENDING_APPROVAL";
 
   const endDate = subscriptionEnd ? new Date(subscriptionEnd) : null;
   const now = new Date();
@@ -63,10 +63,10 @@ export default function SubscriptionModal({
     : null;
 
   const canRenewCurrentPlan =
-    isTrial ||
-    subscriptionStatus === "EXPIRED" ||
-    subscriptionStatus === "PENDING_APPROVAL" ||
-    (daysRemaining !== null && daysRemaining <= 10);
+    !isPendingApproval &&
+    (isTrial ||
+      subscriptionStatus === "EXPIRED" ||
+      (daysRemaining !== null && daysRemaining <= 10));
 
   const formatPrice = (price: number) => {
     if (price === 0) return "Grátis";
@@ -183,9 +183,11 @@ export default function SubscriptionModal({
                   ? "Aguardando confirmação bancária"
                   : selectedPlan
                     ? `Plano selecionado: ${PLAN_DETAILS[selectedPlan]?.name}`
-                    : isTrial
-                      ? "Aproveite 7 dias grátis ou ative seu plano definitivo"
-                      : "Gerencie sua assinatura ou faça a renovação"}
+                    : isPendingApproval
+                      ? "Pagamento em análise — renovação temporariamente pausada"
+                      : isTrial
+                        ? "Aproveite 7 dias grátis ou ative seu plano definitivo"
+                        : "Gerencie sua assinatura ou faça a renovação"}
               </p>
             </div>
           </div>
@@ -314,19 +316,27 @@ export default function SubscriptionModal({
             <>
               <div
                 className={`bg-neutral-950 border ${
-                  isTrial ? "border-sky-500/30" : "border-amber-600/30"
+                  isPendingApproval
+                    ? "border-amber-500/40"
+                    : isTrial
+                      ? "border-sky-500/30"
+                      : "border-amber-600/30"
                 } rounded-2xl p-4 sm:p-5 space-y-4 shadow-lg`}
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-neutral-800/80">
                   <div className="flex items-start gap-3">
                     <div
                       className={`${
-                        isTrial
-                          ? "bg-sky-500/10 border-sky-500/20 text-sky-400"
-                          : "bg-amber-600/10 border-amber-500/20 text-amber-500"
+                        isPendingApproval
+                          ? "bg-amber-500/15 border-amber-500/30 text-amber-400"
+                          : isTrial
+                            ? "bg-sky-500/10 border-sky-500/20 text-sky-400"
+                            : "bg-amber-600/10 border-amber-500/20 text-amber-500"
                       } p-2.5 rounded-xl border shrink-0 mt-0.5`}
                     >
-                      {isTrial ? (
+                      {isPendingApproval ? (
+                        <BiTimeFive className="w-5 h-5" />
+                      ) : isTrial ? (
                         <BiGift className="w-5 h-5" />
                       ) : (
                         <BiCrown className="w-5 h-5" />
@@ -341,6 +351,12 @@ export default function SubscriptionModal({
                         ) : (
                           <span className="text-[10px] font-bold uppercase tracking-wider text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
                             Seu Plano Atual
+                          </span>
+                        )}
+
+                        {isPendingApproval && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-md border border-amber-500/30">
+                            Em Análise
                           </span>
                         )}
 
@@ -361,26 +377,38 @@ export default function SubscriptionModal({
                       </div>
 
                       <p className="text-neutral-400 text-xs mt-0.5">
-                        {isTrial
-                          ? daysRemaining !== null
-                            ? `Degustação: ${daysRemaining} ${
-                                daysRemaining === 1
-                                  ? "dia restante"
-                                  : "dias restantes"
-                              }`
-                            : "Período de teste grátis (7 dias)"
-                          : endDate
-                            ? `Vence em ${endDate.toLocaleDateString("pt-BR")} (${daysRemaining} ${
-                                daysRemaining === 1
-                                  ? "dia restante"
-                                  : "dias restantes"
-                              })`
-                            : "Sem data de vencimento registrada"}
+                        {isPendingApproval
+                          ? "Pagamento informado e aguardando confirmação bancária"
+                          : isTrial
+                            ? daysRemaining !== null
+                              ? `Degustação: ${daysRemaining} ${
+                                  daysRemaining === 1
+                                    ? "dia restante"
+                                    : "dias restantes"
+                                }`
+                              : "Período de teste grátis (7 dias)"
+                            : endDate
+                              ? `Vence em ${endDate.toLocaleDateString("pt-BR")} (${daysRemaining} ${
+                                  daysRemaining === 1
+                                    ? "dia restante"
+                                    : "dias restantes"
+                                })`
+                              : "Sem data de vencimento registrada"}
                       </p>
                     </div>
                   </div>
 
-                  {canRenewCurrentPlan ? (
+                  {isPendingApproval ? (
+                    <div className="text-left sm:text-right shrink-0">
+                      <span
+                        aria-disabled="true"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/30 px-3.5 py-2 rounded-xl cursor-not-allowed opacity-85"
+                      >
+                        <BiTimeFive className="w-4 h-4 text-amber-400" />
+                        Em análise
+                      </span>
+                    </div>
+                  ) : canRenewCurrentPlan ? (
                     <button
                       type="button"
                       onClick={() => handleChoosePlan(currentPlan)}
@@ -428,7 +456,13 @@ export default function SubscriptionModal({
                     </div>
                   )}
 
-                {isTrial ? (
+                {isPendingApproval ? (
+                  <p className="text-[11px] text-amber-300/90 flex items-center gap-1 pt-1 border-t border-neutral-900">
+                    <BiInfoCircle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    Seu pagamento está em análise. A opção de renovar fica
+                    indisponível enquanto a confirmação está em andamento.
+                  </p>
+                ) : isTrial ? (
                   <p className="text-[11px] text-sky-400/90 flex items-center gap-1 pt-1 border-t border-neutral-900">
                     <BiInfoCircle className="w-3.5 h-3.5 text-sky-400 shrink-0" />
                     Você está no período de teste grátis de 7 dias. Ative sua

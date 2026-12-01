@@ -14,7 +14,7 @@ export default function Appointments({
   const [, setTick] = useState(0);
 
   useEffect(() => {
-    const interval = setInterval(() => setTick((t) => t + 1), 6000);
+    const interval = setInterval(() => setTick((t) => t + 1), 60000);
     return () => clearInterval(interval);
   }, []);
 
@@ -42,12 +42,23 @@ export default function Appointments({
   return (
     <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-4 md:p-6">
       <section className="flex justify-between items-center mb-5">
-        <h1 className="text-neutral-50 text-lg md:text-xl font-medium">
-          Agendamentos do Dia
-        </h1>
-        <p className="text-xs md:text-sm text-neutral-400 bg-neutral-800 px-2 py-1 rounded-md">
+        <div>
+          <h1 className="text-neutral-50 text-lg md:text-xl font-semibold">
+            Agendamentos do Dia
+          </h1>
+          {!isEmpty && (
+            <p className="text-xs text-neutral-400 mt-0.5">
+              {confirmed.length}{" "}
+              {confirmed.length === 1 ? "confirmado" : "confirmados"}
+              {completed.length > 0 ? ` • ${completed.length} concluídos` : ""}
+              {canceled.length > 0 ? ` • ${canceled.length} cancelados` : ""}
+            </p>
+          )}
+        </div>
+
+        <span className="text-xs md:text-sm text-neutral-300 bg-neutral-800 border border-neutral-700/60 px-2.5 py-1 rounded-md font-medium">
           {list.length} {list.length === 1 ? "Total" : "Totais"}
-        </p>
+        </span>
       </section>
 
       {isClosedDay && (
@@ -76,7 +87,7 @@ export default function Appointments({
           </p>
         </div>
       ) : (
-        <div className="space-y-6 max-h-[500px] md:max-h-[600px] overflow-y-auto pr-1 md:pr-2 custom-scrollbar">
+        <div className="space-y-6">
           {confirmed.length > 0 && (
             <div className="space-y-3">
               {confirmed.map((appointment) => (
@@ -92,16 +103,16 @@ export default function Appointments({
           {completed.length > 0 && (
             <div className="pt-2 space-y-3">
               <div className="flex items-center gap-2 mb-3">
-                <div className="h-[1px] flex-1 bg-neutral-800"></div>
-                <p className="text-[10px] text-green-500/70 font-bold uppercase tracking-widest px-2">
+                <div className="h-[1px] flex-1 bg-neutral-800" />
+                <p className="text-[10px] text-green-500/80 font-bold uppercase tracking-widest px-2">
                   Concluídos ({completed.length})
                 </p>
-                <div className="h-[1px] flex-1 bg-neutral-800"></div>
+                <div className="h-[1px] flex-1 bg-neutral-800" />
               </div>
               {completed.map((appointment) => (
                 <div
                   key={appointment.id}
-                  className="opacity-60 grayscale-[0.3] transition-all hover:opacity-100 hover:grayscale-0"
+                  className="opacity-65 grayscale-[0.25] transition-all hover:opacity-100 hover:grayscale-0"
                 >
                   <AppointmentsCard
                     appointment={appointment}
@@ -115,14 +126,14 @@ export default function Appointments({
           {canceled.length > 0 && (
             <div className="pt-2 space-y-3">
               <div className="flex items-center gap-2 mb-3">
-                <div className="h-[1px] flex-1 bg-neutral-800"></div>
-                <p className="text-[10px] text-red-500/70 font-bold uppercase tracking-widest px-2">
+                <div className="h-[1px] flex-1 bg-neutral-800" />
+                <p className="text-[10px] text-red-500/80 font-bold uppercase tracking-widest px-2">
                   Cancelados ({canceled.length})
                 </p>
-                <div className="h-[1px] flex-1 bg-neutral-800"></div>
+                <div className="h-[1px] flex-1 bg-neutral-800" />
               </div>
               {canceled.map((appointment) => (
-                <div key={appointment.id} className="opacity-50 grayscale">
+                <div key={appointment.id} className="opacity-55 grayscale">
                   <AppointmentsCard
                     appointment={appointment}
                     onOpenCancelModal={() => {}}
