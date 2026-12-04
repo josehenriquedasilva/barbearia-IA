@@ -1,3 +1,4 @@
+import { generateStaticPixCode } from "@/lib/pix";
 import { PLAN_DETAILS, PlanDetail } from "@/lib/plans";
 import { claimPaymentAction } from "@/lib/subscription";
 import { PlanType } from "@prisma/client";
@@ -87,7 +88,14 @@ export default function SubscriptionModal({
         await onSelectPlan(planKey);
       }
 
-      setPixCode(REAL_PIX_KEY);
+      const planPrice = PLAN_DETAILS[planKey]?.price ?? 0;
+      const generatedCode = generateStaticPixCode({
+        pixKey: REAL_PIX_KEY,
+        amount: planPrice,
+        txId: shopId ? `SHOP${shopId}` : planKey,
+      });
+
+      setPixCode(generatedCode);
       setSelectedPlan(planKey);
       setCopied(false);
       setSubmittedSuccess(false);
@@ -252,15 +260,15 @@ export default function SubscriptionModal({
                   <span className="bg-amber-600 text-neutral-950 w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold">
                     1
                   </span>
-                  Copie a chave Pix abaixo:
+                  Copie o código Pix:
                 </label>
 
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
+                <div className="flex items-start gap-2">
+                  <textarea
+                    rows={3}
                     readOnly
                     value={pixCode}
-                    className="bg-neutral-900 border border-neutral-800 text-neutral-300 text-xs rounded-lg px-2.5 py-2 w-full focus:outline-none font-mono select-all"
+                    className="bg-neutral-900 border border-neutral-800 text-neutral-300 text-[11px] rounded-lg px-2.5 py-2 w-full focus:outline-none font-mono select-all resize-none break-all"
                   />
                   <button
                     type="button"
