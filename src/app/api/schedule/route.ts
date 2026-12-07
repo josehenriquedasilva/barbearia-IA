@@ -544,11 +544,21 @@ export async function POST(request: Request) {
       const isSlotAvailable = slotsResult.times.includes(timeStr);
       if (slotsResult.isClosed || !isSlotAvailable) {
         const dateFormatted = dateStr.split("-").reverse().join("/");
+        const unavailableMsg =
+          currentState.isRescheduling && currentState.fixedTime
+            ? `O horário das ${timeStr} no dia ${dateFormatted} já está ocupado. Escolha outro horário disponível:`
+            : `Poxa, o horário das ${timeStr} no dia ${dateFormatted} acabou de ser preenchido por outra pessoa. Escolha outro horário disponível:`;
+
         return promptTimeOrPeriodForDate(
-          { ...currentState, time: undefined, period: undefined },
+          {
+            ...currentState,
+            fixedTime: undefined,
+            time: undefined,
+            period: undefined,
+          },
           dateStr,
           undefined,
-          `Poxa, o horário das ${timeStr} no dia ${dateFormatted} acabou de ser preenchido por outra pessoa. Escolha outro horário disponível:`,
+          unavailableMsg,
         );
       }
 
@@ -645,7 +655,12 @@ export async function POST(request: Request) {
         if (errorMessage === "TIME_SLOT_TAKEN") {
           const dateFormatted = dateStr.split("-").reverse().join("/");
           return promptTimeOrPeriodForDate(
-            { ...currentState, time: undefined, period: undefined },
+            {
+              ...currentState,
+              fixedTime: undefined,
+              time: undefined,
+              period: undefined,
+            },
             dateStr,
             undefined,
             `Poxa, alguém acabou de agendar às ${timeStr} no dia ${dateFormatted}. Veja os outros horários livres:`,
@@ -1147,15 +1162,26 @@ export async function POST(request: Request) {
       }
 
       if (normId === "when_date" || normInput.includes("so o dia")) {
+        const keptTime =
+          state.fixedTime ||
+          (upcomingAppointment
+            ? formatTimeInSaoPauloHM(upcomingAppointment.startTime)
+            : undefined);
+
         const upcomingDates = getUpcomingDates(shopData, 7, 10);
         const reply = buildDateSelectionReply(
-          `Mantendo o horário das ${state.fixedTime || "atual"}. Para qual novo dia você quer passar?`,
+          `Mantendo o horário das ${keptTime || "atual"}. Para qual novo dia você quer agendar?`,
           upcomingDates,
         );
         return saveStateAndReply({
           shopId: numericShopId,
           clientPhone,
-          state: { ...state, step: "SELECT_DATE" },
+          state: {
+            ...state,
+            fixedDate: undefined,
+            fixedTime: keptTime,
+            step: "SELECT_DATE",
+          },
           reply,
         });
       }
