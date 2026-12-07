@@ -13,8 +13,6 @@ export interface SlotsResult {
 }
 
 const BUFFER_MINUTES = 10;
-const LUNCH_TOLERANCE_MINUTES = 10;
-const CLOSING_TOLERANCE_MINUTES = 20;
 const MARGEM_ANTECEDENCIA_MINUTOS = 15;
 
 function timeToMinutes(timeStr: string): number {
@@ -174,7 +172,6 @@ export async function getAvailableSlotsForDay(
 
   const openMin = timeToMinutes(shop.openingTime);
   const closeMin = timeToMinutes(shop.closingTime);
-  const effectiveCloseLimit = closeMin + CLOSING_TOLERANCE_MINUTES;
   const totalNeededMinutes = serviceDuration + BUFFER_MINUTES;
 
   const lunchStartMin =
@@ -183,21 +180,15 @@ export async function getAvailableSlotsForDay(
       : null;
   const lunchEndMin =
     shop.hasLunchBreak && shop.lunchEnd ? timeToMinutes(shop.lunchEnd) : null;
-  const effectiveLunchToleranceEnd =
-    lunchStartMin !== null ? lunchStartMin + LUNCH_TOLERANCE_MINUTES : null;
 
   const allBlockers = [
     { start: 0, end: openMin },
-    { start: effectiveCloseLimit, end: 24 * 60 },
+    { start: closeMin, end: 24 * 60 },
     ...busyRanges,
   ];
 
-  if (
-    lunchStartMin !== null &&
-    lunchEndMin !== null &&
-    effectiveLunchToleranceEnd !== null
-  ) {
-    allBlockers.push({ start: effectiveLunchToleranceEnd, end: lunchEndMin });
+  if (lunchStartMin !== null && lunchEndMin !== null) {
+    allBlockers.push({ start: lunchStartMin, end: lunchEndMin });
   }
 
   const rawSlots: Slot[] = [];
@@ -210,18 +201,14 @@ export async function getAvailableSlotsForDay(
     const slotEnd = slotStart + totalNeededMinutes;
     const timeString = minutesToTime(slotStart);
 
-    if (serviceOnlyEnd > effectiveCloseLimit) {
+    if (serviceOnlyEnd > closeMin) {
       min += slotStep;
       continue;
     }
 
-    if (
-      lunchStartMin !== null &&
-      lunchEndMin !== null &&
-      effectiveLunchToleranceEnd !== null
-    ) {
+    if (lunchStartMin !== null && lunchEndMin !== null) {
       const serviceCollidesLunch =
-        slotStart < lunchEndMin && serviceOnlyEnd > effectiveLunchToleranceEnd;
+        slotStart < lunchEndMin && serviceOnlyEnd > lunchStartMin;
 
       if (serviceCollidesLunch) {
         if (slotStart >= lunchStartMin && slotStart < lunchEndMin) {
