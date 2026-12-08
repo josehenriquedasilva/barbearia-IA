@@ -474,11 +474,11 @@ export default function DashboardView({ user, isAdmin }: DashboardViewProps) {
       {/* MODAIS */}
       {isSettingsOpen && (
         <SettingsModal
-          key="settings-modal"
+          key={`settings-${shopId ?? "new"}-${currentShop?.openingTime ?? ""}-${currentShop?.closingTime ?? ""}`}
           isOpen={isSettingsOpen}
           onClose={() => setIsSettingsOpen(false)}
           shop={currentShop}
-          services={services}
+          services={currentShop?.services || services}
           onSave={handleSaveSettings}
         />
       )}

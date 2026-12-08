@@ -70,25 +70,14 @@ export default function SettingsModal({
   });
   const [errors, setErrors] = useState({ name: "", price: "", duration: "" });
 
+  function resetForm() {
+    setFormData({ name: "", price: "", duration: "" });
+    setErrors({ name: "", price: "", duration: "" });
+  }
+
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = "hidden";
-      setLocalServices(services || []);
-      setOpeningTime(shop?.openingTime || "09:00");
-      setClosingTime(shop?.closingTime || "19:00");
-      setIsClosedSunday(shop?.isClosedSunday ?? true);
-      setOpeningSunday(shop?.openingSunday || "09:00");
-      setClosingSunday(shop?.closingSunday || "13:00");
-      setHasDayOff(shop?.hasDayOff ?? false);
-      setDayOff(shop?.dayOff || "Segunda-feira");
-      setHasLunchBreak(shop?.hasLunchBreak ?? false);
-      setLunchStart(shop?.lunchStart || "12:00");
-      setLunchEnd(shop?.lunchEnd || "13:00");
-
-      setIsAddingService(false);
-      setEditingServiceId(null);
-      setErrorMessage(null);
-      resetForm();
     } else {
       document.body.style.overflow = "unset";
     }
@@ -96,12 +85,7 @@ export default function SettingsModal({
     return () => {
       document.body.style.overflow = "unset";
     };
-  }, [isOpen, shop, services]);
-
-  const resetForm = () => {
-    setFormData({ name: "", price: "", duration: "" });
-    setErrors({ name: "", price: "", duration: "" });
-  };
+  }, [isOpen]);
 
   const validateForm = () => {
     const newErrors = { name: "", price: "", duration: "" };
@@ -583,8 +567,8 @@ export default function SettingsModal({
                     Regras Automáticas da Agenda
                   </h5>
                   <p className="text-xs text-neutral-400 leading-relaxed">
-                    Para garantir a organização do seu dia, o sistema aplica
-                    automaticamente algumas margens de segurança padrão:
+                    Para manter a organização do seu dia, o sistema aplica
+                    automaticamente:
                   </p>
                   <ul className="text-xs space-y-1.5 text-neutral-300 list-disc list-inside pl-1">
                     <li>
@@ -597,19 +581,10 @@ export default function SettingsModal({
                     </li>
                     <li>
                       <span className="font-semibold text-neutral-200">
-                        Tolerância do Almoço:
+                        Horários Respeitados:
                       </span>{" "}
-                      Clientes podem agendar serviços que invadam até{" "}
-                      <span className="text-amber-500 font-medium">10 min</span>{" "}
-                      do seu intervalo almoço.
-                    </li>
-                    <li>
-                      <span className="font-semibold text-neutral-200">
-                        Tolerância de Fechamento:
-                      </span>{" "}
-                      O último corte do dia pode se estender até{" "}
-                      <span className="text-amber-500 font-medium">20 min</span>{" "}
-                      após o horário de fechamento da loja.
+                      Os horários disponíveis seguem exatamente os limites de
+                      abertura, fechamento, folga e almoço configurados.
                     </li>
                   </ul>
                 </div>
