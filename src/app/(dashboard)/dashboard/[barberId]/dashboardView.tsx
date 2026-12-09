@@ -29,13 +29,16 @@ import { RiScissorsFill, RiVipCrown2Fill } from "react-icons/ri";
 
 import useSWR from "swr";
 import {
+  cancelManualAppointmentAction,
   createBarberAction,
+  createManualAppointmentAction,
   getBarbersAction,
   logout,
   updateAppointmentsStatusAction,
   updateClosedDays,
   updateServicesAction,
 } from "../../actions";
+import ManualAppointmentModal from "@/components/pop-up/manualAppointmentModal";
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
 
@@ -53,6 +56,7 @@ export default function DashboardView({ user, isAdmin }: DashboardViewProps) {
   const [isBarberModal, setIsBarberModal] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isClosedDaysOpen, setIsClosedDaysOpen] = useState(false);
+  const [isManualAppointmentOpen, setIsManualAppointmentOpen] = useState(false);
   const [closedDays, setClosedDays] = useState<
     { date: string; reason: string }[]
   >(user.shop?.closedDays || []);
@@ -188,6 +192,42 @@ export default function DashboardView({ user, isAdmin }: DashboardViewProps) {
     } catch (error) {
       console.error("Erro ao criar barbeiro:", error);
       return { success: false, error: "Erro interno no servidor." };
+    }
+  };
+
+  const handleCreateManualAppointment = async (data: {
+    barberId: string | number;
+    date: string;
+    time: string;
+    serviceId: string | number;
+    clientName: string;
+  }) => {
+    const targetBarberId = isAdmin ? data.barberId : user.id;
+    const result = await createManualAppointmentAction({
+      ...data,
+      barberId: targetBarberId,
+    });
+    if (result.success) {
+      mutate();
+      router.refresh();
+    }
+    return result;
+  };
+
+  const handleCancelManualAppointment = async (appointmentId: number) => {
+    try {
+      const result = await cancelManualAppointmentAction(appointmentId);
+      if (result?.success) {
+        mutate();
+        router.refresh();
+      } else {
+        alert(
+          result?.error || "Não foi possível cancelar o agendamento manual.",
+        );
+      }
+    } catch (err) {
+      console.error("Erro ao cancelar agendamento manual:", err);
+      alert("Erro ao cancelar o agendamento manual.");
     }
   };
 
@@ -434,6 +474,9 @@ export default function DashboardView({ user, isAdmin }: DashboardViewProps) {
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
             isOpenClosedDaysModal={() => setIsClosedDaysOpen(true)}
+            isOnOpenManualAppointmentModal={() =>
+              setIsManualAppointmentOpen(true)
+            }
             closedDays={activeClosedDays.map((d) => d.date)}
           />
         </section>
@@ -446,6 +489,7 @@ export default function DashboardView({ user, isAdmin }: DashboardViewProps) {
             onOpenCancelModal={(appointment) =>
               setSelectedAppointment(appointment)
             }
+            onCancelManual={handleCancelManualAppointment}
           />
         </section>
 
@@ -489,6 +533,20 @@ export default function DashboardView({ user, isAdmin }: DashboardViewProps) {
           onClose={() => setIsClosedDaysOpen(false)}
           closedDays={activeClosedDays}
           onSave={handleSaveClosedDays}
+        />
+      )}
+
+      {isManualAppointmentOpen && (
+        <ManualAppointmentModal
+          key={`manual-${dateString}-${viewBarberId}`}
+          isOpen={isManualAppointmentOpen}
+          onClose={() => setIsManualAppointmentOpen(false)}
+          selectedDate={selectedDate}
+          barberId={viewBarberId}
+          shopId={shopId}
+          services={currentShop?.services || services}
+          onSuccess={() => mutate()}
+          onCreateManualAppointment={handleCreateManualAppointment}
         />
       )}
 

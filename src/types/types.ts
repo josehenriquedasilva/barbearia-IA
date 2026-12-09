@@ -29,6 +29,25 @@ export interface CalendarProps {
   onSelectDate: (date: Date) => void;
   isOpenClosedDaysModal: () => void;
   closedDays: string[];
+  isOnOpenManualAppointmentModal: () => void;
+}
+
+export interface ManualAppointmentModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  selectedDate: Date;
+  barberId: string | number;
+  shopId?: string | number;
+  services: Service[];
+  onSuccess?: () => void;
+  onCreateManualAppointment: (data: {
+    barberId: string | number;
+    shopId?: string | number;
+    date: string;
+    time: string;
+    serviceId: string | number;
+    clientName: string;
+  }) => Promise<{ success: boolean; error?: string }>;
 }
 
 export interface StepOneProps {
@@ -216,6 +235,7 @@ export interface WhatsAppStatusProps {
 export interface AppointmentsListProps {
   appointments: AppointmentData[];
   onOpenCancelModal: (appointment: AppointmentData) => void;
+  onCancelManual?: (appointmentId: number) => Promise<void> | void;
   isClosedDay?: boolean;
   closedReason?: string;
 }
@@ -223,6 +243,7 @@ export interface AppointmentsListProps {
 export interface AppointmentCardProps {
   appointment: AppointmentData;
   onOpenCancelModal?: (appointment: AppointmentData) => void;
+  onCancelManual?: (appointmentId: number) => Promise<void> | void;
 }
 
 export interface FormBarberProps {

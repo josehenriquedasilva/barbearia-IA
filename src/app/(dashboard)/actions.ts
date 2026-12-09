@@ -213,6 +213,145 @@ export async function updateAppointmentsStatusAction() {
   }
 }
 
+export async function createManualAppointmentAction(data: {
+  barberId: number | string;
+  date: string; // "YYYY-MM-DD"
+  time: string; // "HH:mm"
+  serviceId: number | string;
+  clientName: string;
+}) {
+  const user = await getSessionUser();
+  if (!user) {
+    return { success: false, error: "Não autenticado." };
+  }
+
+  const trimmedName = data.clientName.trim();
+  if (!trimmedName) {
+    return { success: false, error: "Informe o nome do cliente." };
+  }
+
+  const timeMatch = /^(\d{2}):(\d{2})$/.exec(data.time);
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(data.date);
+  if (!timeMatch || !dateMatch) {
+    return { success: false, error: "Data ou horário inválido." };
+  }
+
+  const barberIdNum = user.role === "ADMIN" ? Number(data.barberId) : user.id;
+  const serviceIdNum = Number(data.serviceId);
+
+  try {
+    const barber = await prisma.barber.findFirst({
+      where: { id: barberIdNum, shopId: user.shopId },
+      select: { id: true },
+    });
+
+    if (!barber) {
+      return { success: false, error: "Barbeiro não encontrado." };
+    }
+
+    const service = await prisma.service.findFirst({
+      where: { id: serviceIdNum, shopId: user.shopId, active: true },
+      select: { id: true, durationMinutes: true },
+    });
+
+    if (!service) {
+      return { success: false, error: "Serviço não encontrado ou inativo." };
+    }
+
+    const [year, month, day] = data.date.split("-").map(Number);
+    const [hours, minutes] = data.time.split(":").map(Number);
+
+    // Mantém o fuso local / São Paulo (-03:00) de forma explícita
+    const startTime = new Date(
+      `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00-03:00`,
+    );
+
+    if (Number.isNaN(startTime.getTime())) {
+      return { success: false, error: "Horário inválido." };
+    }
+
+    const endTime = new Date(
+      startTime.getTime() + service.durationMinutes * 60 * 1000,
+    );
+
+    // Verifica conflito de horário para o barbeiro
+    const conflictingAppointment = await prisma.appointment.findFirst({
+      where: {
+        shopId: user.shopId,
+        barberId: barber.id,
+        status: { not: "CANCELED" },
+        startTime: { lt: endTime },
+        endTime: { gt: startTime },
+      },
+      select: { id: true },
+    });
+
+    if (conflictingAppointment) {
+      return {
+        success: false,
+        error: "Já existe um agendamento nesse horário para este barbeiro.",
+      };
+    }
+
+    await prisma.appointment.create({
+      data: {
+        shopId: user.shopId,
+        barberId: barber.id,
+        serviceId: service.id,
+        clientName: trimmedName,
+        clientPhone: "",
+        startTime,
+        endTime,
+        status: "CONFIRMED",
+      },
+    });
+
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (error) {
+    console.error("Erro ao criar agendamento manual:", error);
+    return {
+      success: false,
+      error: "Não foi possível criar o agendamento manual.",
+    };
+  }
+}
+
+export async function cancelManualAppointmentAction(appointmentId: number) {
+  const user = await getSessionUser();
+  if (!user) {
+    return { success: false, error: "Não autenticado." };
+  }
+
+  try {
+    const app = await prisma.appointment.findFirst({
+      where: { id: appointmentId, shopId: user.shopId },
+      select: { id: true, clientPhone: true },
+    });
+
+    if (!app) {
+      return { success: false, error: "Agendamento não encontrado." };
+    }
+
+    await prisma.appointment.update({
+      where: { id: appointmentId },
+      data: {
+        status: "CANCELED",
+        cancelReason: "Cancelado manualmente",
+      },
+    });
+
+    revalidatePath("/dashboard");
+    return { success: true };
+  } catch (error) {
+    console.error("Erro ao cancelar agendamento manual:", error);
+    return {
+      success: false,
+      error: "Não foi possível cancelar o agendamento manual.",
+    };
+  }
+}
+
 export async function cancelAppointmentAction(
   appointmentId: number,
   reason: string,

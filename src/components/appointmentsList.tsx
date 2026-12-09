@@ -8,6 +8,7 @@ import { BiCalendarX } from "react-icons/bi";
 export default function Appointments({
   appointments,
   onOpenCancelModal,
+  onCancelManual,
   isClosedDay = false,
   closedReason,
 }: AppointmentsListProps) {
@@ -95,6 +96,7 @@ export default function Appointments({
                   key={appointment.id}
                   appointment={appointment}
                   onOpenCancelModal={onOpenCancelModal}
+                  onCancelManual={onCancelManual}
                 />
               ))}
             </div>

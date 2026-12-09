@@ -1,12 +1,18 @@
 import { CalendarProps } from "@/types/types";
 import { useState } from "react";
-import { BiCalendarX, BiChevronLeft, BiChevronRight } from "react-icons/bi";
+import {
+  BiCalendarPlus,
+  BiCalendarX,
+  BiChevronLeft,
+  BiChevronRight,
+} from "react-icons/bi";
 
 export default function Calendar({
   isAdmin,
   selectedDate,
   onSelectDate,
   isOpenClosedDaysModal,
+  isOnOpenManualAppointmentModal,
   closedDays,
 }: CalendarProps) {
   const [currentMonth, setCurrentMonth] = useState(
@@ -154,18 +160,27 @@ export default function Calendar({
         </div>
       </div>
 
-      {isAdmin && (
-        <div className="mt-4 pt-4 border-t border-neutral-800">
+      <div className="mt-4 pt-4 border-t border-neutral-800 space-y-2.5">
+        <button
+          type="button"
+          onClick={isOnOpenManualAppointmentModal}
+          className="w-full flex items-center justify-center gap-2 bg-amber-600 hover:bg-amber-700 text-neutral-950 font-semibold rounded-lg px-4 py-3 transition-colors cursor-pointer"
+        >
+          <BiCalendarPlus className="w-4 h-4" />
+          <span className="text-sm">Novo Agendamento</span>
+        </button>
+
+        {isAdmin && (
           <button
             type="button"
             onClick={isOpenClosedDaysModal}
-            className="w-full flex items-center justify-center gap-2 bg-neutral-800 hover:bg-neutral-750 border border-neutral-700 text-neutral-300 rounded-lg px-4 py-3 transition-colors cursor-pointer hover:bg-neutral-700"
+            className="w-full flex items-center justify-center gap-2 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 text-neutral-300 rounded-lg px-4 py-3 transition-colors cursor-pointer"
           >
             <BiCalendarX className="w-4 h-4" />
             <span className="text-sm">Gerenciar Fechamentos</span>
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

@@ -6,11 +6,17 @@ import { BiPhone, BiUser } from "react-icons/bi";
 import { BsClock, BsScissors } from "react-icons/bs";
 import { useEffect, useState } from "react";
 
+interface ExtendedAppointmentCardProps extends AppointmentCardProps {
+  onCancelManual?: (appointmentId: number) => Promise<void> | void;
+}
+
 export default function AppointmentsCard({
   appointment,
   onOpenCancelModal,
-}: AppointmentCardProps) {
+  onCancelManual,
+}: ExtendedAppointmentCardProps) {
   const [, setTick] = useState(0);
+  const [isCancelingManual, setIsCancelingManual] = useState(false);
 
   useEffect(() => {
     if (appointment.status !== "CONFIRMED") return;
@@ -29,7 +35,29 @@ export default function AppointmentsCard({
   const isActuallyCompleted = appointment.status === "COMPLETED" || isPastTime;
   const isConfirmed = appointment.status === "CONFIRMED" && !isPastTime;
   const isCanceled = appointment.status === "CANCELED";
-  const formattedPhone = formatPhone(appointment.clientPhone);
+
+  const rawPhone = appointment.clientPhone?.trim() || "";
+  const isManual = rawPhone.length === 0;
+  const formattedPhone = rawPhone ? formatPhone(rawPhone) : "";
+
+  const durationValue =
+    appointment.service.durationMinutes ??
+    (appointment.service as { duration?: number }).duration ??
+    0;
+
+  const handleCancelClick = async () => {
+    if (isManual && onCancelManual) {
+      setIsCancelingManual(true);
+      try {
+        await onCancelManual(appointment.id);
+      } finally {
+        setIsCancelingManual(false);
+      }
+      return;
+    }
+
+    onOpenCancelModal?.(appointment);
+  };
 
   return (
     <div
@@ -73,24 +101,30 @@ export default function AppointmentsCard({
               </div>
 
               <span className="text-xs text-neutral-400">
-                • R$ {appointment.service.price} (
-                {appointment.service.durationMinutes} min)
+                - R$ {appointment.service.price} ({durationValue} min)
               </span>
             </div>
 
-            {isCanceled && (
-              <span className="text-[10px] uppercase font-bold tracking-wider bg-red-950/60 text-red-400 border border-red-800/50 px-2 py-0.5 rounded">
-                Cancelado
-              </span>
-            )}
-            {isActuallyCompleted && (
-              <span className="text-[10px] uppercase font-bold tracking-wider bg-green-950/60 text-green-400 border border-green-700/40 px-2 py-0.5 rounded">
-                Concluído
-              </span>
-            )}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {isManual && (
+                <span className="text-[10px] uppercase font-bold tracking-wider bg-amber-950/50 text-amber-400 border border-amber-700/40 px-2 py-0.5 rounded">
+                  Agendamento Manual
+                </span>
+              )}
+              {isCanceled && (
+                <span className="text-[10px] uppercase font-bold tracking-wider bg-red-950/60 text-red-400 border border-red-800/50 px-2 py-0.5 rounded">
+                  Cancelado
+                </span>
+              )}
+              {isActuallyCompleted && (
+                <span className="text-[10px] uppercase font-bold tracking-wider bg-green-950/60 text-green-400 border border-green-700/40 px-2 py-0.5 rounded">
+                  Concluído
+                </span>
+              )}
+            </div>
           </div>
 
-          {/* Linha secundária: Cliente + Telefone */}
+          {/* Linha secundária: Cliente + Telefone / Origem */}
           <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-5 text-xs md:text-sm text-neutral-300">
             <div className="flex items-center gap-1.5 min-w-0">
               <BiUser className="w-4 h-4 text-neutral-500 shrink-0" />
@@ -98,20 +132,29 @@ export default function AppointmentsCard({
                 {appointment.clientName}
               </span>
             </div>
-            <div className="flex items-center gap-1.5 text-neutral-400">
-              <BiPhone className="w-4 h-4 text-neutral-500 shrink-0" />
-              <span>{formattedPhone}</span>
-            </div>
+            {formattedPhone ? (
+              <div className="flex items-center gap-1.5 text-neutral-400">
+                <BiPhone className="w-4 h-4 text-neutral-500 shrink-0" />
+                <span>{formattedPhone}</span>
+              </div>
+            ) : (
+              isManual && (
+                <span className="text-xs text-amber-400/80">
+                  Registrado manualmente no painel
+                </span>
+              )
+            )}
           </div>
         </div>
 
         {isConfirmed && (
           <button
             type="button"
-            onClick={() => onOpenCancelModal?.(appointment)}
-            className="w-full sm:w-auto px-3.5 py-2 bg-red-600/10 hover:bg-red-600 hover:text-white text-red-400 rounded-lg transition-all border border-red-600/25 text-xs font-semibold cursor-pointer shrink-0"
+            disabled={isCancelingManual}
+            onClick={handleCancelClick}
+            className="w-full sm:w-auto px-3.5 py-2 bg-red-600/10 hover:bg-red-600 hover:text-white text-red-400 rounded-lg transition-all border border-red-600/25 text-xs font-semibold cursor-pointer shrink-0 disabled:opacity-50"
           >
-            Cancelar
+            {isCancelingManual ? "Cancelando..." : "Cancelar"}
           </button>
         )}
       </div>
