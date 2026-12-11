@@ -90,7 +90,7 @@ export default function DashboardView({ user, isAdmin }: DashboardViewProps) {
     },
   );
 
-  const { data: shopData } = useSWR(
+  const { data: shopData, mutate: mutateShop } = useSWR(
     shopId ? `/api/shop/status?shopId=${shopId}` : null,
     fetcher,
     {
@@ -100,6 +100,8 @@ export default function DashboardView({ user, isAdmin }: DashboardViewProps) {
   );
 
   const currentShop = shopData?.shop || user.shop;
+  const activeServices: Service[] =
+    services.length > 0 ? services : currentShop?.services || [];
   const activeClosedDays: { date: string; reason: string }[] = Array.isArray(
     currentShop?.closedDays,
   )
@@ -155,6 +157,7 @@ export default function DashboardView({ user, isAdmin }: DashboardViewProps) {
         if (result.services) {
           setServices(result.services);
         }
+        await mutateShop();
         setIsSettingsOpen(false);
         router.refresh();
       } else {
@@ -518,11 +521,13 @@ export default function DashboardView({ user, isAdmin }: DashboardViewProps) {
       {/* MODAIS */}
       {isSettingsOpen && (
         <SettingsModal
-          key={`settings-${shopId ?? "new"}-${currentShop?.openingTime ?? ""}-${currentShop?.closingTime ?? ""}`}
+          key={`settings-${shopId ?? "new"}-${activeServices
+            .map((s) => `${s.id}:${s.duration}:${s.price}`)
+            .join("|")}`}
           isOpen={isSettingsOpen}
           onClose={() => setIsSettingsOpen(false)}
           shop={currentShop}
-          services={currentShop?.services || services}
+          services={activeServices}
           onSave={handleSaveSettings}
         />
       )}
@@ -543,8 +548,12 @@ export default function DashboardView({ user, isAdmin }: DashboardViewProps) {
           onClose={() => setIsManualAppointmentOpen(false)}
           selectedDate={selectedDate}
           barberId={viewBarberId}
+          barberName={viewBarberName}
+          currentUserId={user.id}
           shopId={shopId}
-          services={currentShop?.services || services}
+          services={activeServices}
+          shopConfig={currentShop}
+          existingAppointments={Array.isArray(appointments) ? appointments : []}
           onSuccess={() => mutate()}
           onCreateManualAppointment={handleCreateManualAppointment}
         />

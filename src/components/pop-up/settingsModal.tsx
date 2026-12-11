@@ -1,5 +1,7 @@
+"use client";
+
 import { Service, SettingsModalProps } from "@/types/types";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BiCheckCircle,
   BiCoffeeTogo,
@@ -13,6 +15,16 @@ import { CiSettings } from "react-icons/ci";
 import { FaDollarSign } from "react-icons/fa";
 import { FiEdit2 } from "react-icons/fi";
 
+type ServiceInput = Service & { durationMinutes?: number };
+
+function normalizeServices(list?: ServiceInput[]): Service[] {
+  return (list || []).map((s) => ({
+    ...s,
+    price: Number(s.price ?? 0),
+    duration: Number(s.duration ?? s.durationMinutes ?? 30),
+  }));
+}
+
 export default function SettingsModal({
   isOpen,
   onClose,
@@ -20,7 +32,9 @@ export default function SettingsModal({
   services,
   onSave,
 }: SettingsModalProps) {
-  const [localServices, setLocalServices] = useState<Service[]>(services || []);
+  const [localServices, setLocalServices] = useState<Service[]>(() =>
+    normalizeServices(services as ServiceInput[]),
+  );
 
   const [openingTime, setOpeningTime] = useState(shop?.openingTime || "09:00");
   const [closingTime, setClosingTime] = useState(shop?.closingTime || "19:00");
@@ -53,6 +67,8 @@ export default function SettingsModal({
     null,
   );
 
+  const formCardRef = useRef<HTMLDivElement | null>(null);
+
   const weekDays = [
     "Segunda-feira",
     "Terça-feira",
@@ -76,14 +92,13 @@ export default function SettingsModal({
   }
 
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
+    if (!isOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
 
     return () => {
-      document.body.style.overflow = "unset";
+      document.body.style.overflow = previousOverflow;
     };
   }, [isOpen]);
 
@@ -94,11 +109,17 @@ export default function SettingsModal({
       newErrors.name = "Nome do serviço é obrigatório";
     }
 
-    if (!formData.price || parseFloat(formData.price) <= 0) {
+    const parsedPrice = parseFloat(formData.price);
+    if (!formData.price || Number.isNaN(parsedPrice) || parsedPrice <= 0) {
       newErrors.price = "Preço deve ser maior que zero";
     }
 
-    if (!formData.duration || parseInt(formData.duration) <= 0) {
+    const parsedDuration = parseInt(formData.duration, 10);
+    if (
+      !formData.duration ||
+      Number.isNaN(parsedDuration) ||
+      parsedDuration <= 0
+    ) {
       newErrors.duration = "Duração deve ser maior que zero";
     }
 
@@ -110,13 +131,13 @@ export default function SettingsModal({
     if (!validateForm()) return;
 
     const serviceData: Service = {
-      id: editingServiceId || Date.now(),
+      id: editingServiceId ?? Date.now(),
       name: formData.name.trim(),
       price: parseFloat(formData.price),
-      duration: parseInt(formData.duration),
+      duration: parseInt(formData.duration, 10),
     };
 
-    if (editingServiceId) {
+    if (editingServiceId !== null) {
       setLocalServices((prev) =>
         prev.map((service) =>
           service.id === editingServiceId ? serviceData : service,
@@ -131,14 +152,27 @@ export default function SettingsModal({
     resetForm();
   };
 
-  const handleEditService = (service: Service) => {
+  const handleEditService = (service: ServiceInput) => {
+    const safeDuration = Number(
+      service.duration ?? service.durationMinutes ?? 30,
+    );
+    const safePrice = Number(service.price ?? 0);
+
     setFormData({
       name: service.name,
-      price: service.price.toString(),
-      duration: service.duration.toString(),
+      price: String(safePrice),
+      duration: String(safeDuration),
     });
+    setErrors({ name: "", price: "", duration: "" });
     setEditingServiceId(service.id);
     setIsAddingService(true);
+
+    requestAnimationFrame(() => {
+      formCardRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+    });
   };
 
   const handleDeleteService = (serviceId: number) => {
@@ -146,10 +180,15 @@ export default function SettingsModal({
   };
 
   const confirmDelete = () => {
-    if (deletingServiceId) {
+    if (deletingServiceId !== null) {
       setLocalServices((prev) =>
         prev.filter((service) => service.id !== deletingServiceId),
       );
+      if (editingServiceId === deletingServiceId) {
+        setEditingServiceId(null);
+        setIsAddingService(false);
+        resetForm();
+      }
       setDeletingServiceId(null);
     }
   };
@@ -168,7 +207,15 @@ export default function SettingsModal({
     setErrorMessage(null);
 
     const payload = {
-      services: localServices,
+      services: localServices.map((s) => ({
+        ...s,
+        price: Number(s.price ?? 0),
+        duration: Number(
+          (s as ServiceInput).duration ??
+            (s as ServiceInput).durationMinutes ??
+            30,
+        ),
+      })),
       openingTime,
       closingTime,
       hasDayOff,
@@ -182,7 +229,14 @@ export default function SettingsModal({
     };
 
     try {
-      await onSave(payload);
+      const saveResult: unknown = await onSave(payload);
+      if (saveResult !== null && typeof saveResult === "object") {
+        const maybeServices = (saveResult as { services?: unknown }).services;
+        if (Array.isArray(maybeServices)) {
+          setLocalServices(normalizeServices(maybeServices as ServiceInput[]));
+        }
+      }
+
       setShowSuccess(true);
       setTimeout(() => {
         setShowSuccess(false);
@@ -199,13 +253,10 @@ export default function SettingsModal({
     }
   };
 
-  const handleCancel = () => {
+  const handleCancelServiceForm = () => {
     setIsAddingService(false);
     setEditingServiceId(null);
     resetForm();
-    if (!isAddingService && !editingServiceId) {
-      onClose();
-    }
   };
 
   if (!isOpen) return null;
@@ -213,11 +264,11 @@ export default function SettingsModal({
   return (
     <>
       <div
-        className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4"
+        className="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain"
         onClick={onClose}
       >
         <div
-          className="bg-neutral-900 rounded-xl border border-neutral-800 w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col relative"
+          className="bg-neutral-900 rounded-2xl sm:rounded-xl border border-neutral-800 w-full max-w-3xl max-h-[90dvh] overflow-hidden flex flex-col relative shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           {showSuccess && (
@@ -230,36 +281,39 @@ export default function SettingsModal({
           )}
 
           {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-neutral-800">
-            <div className="flex items-center gap-3">
-              <div className="bg-amber-600/10 p-2 rounded-lg">
+          <div className="flex items-center justify-between p-4 sm:p-6 border-b border-neutral-800 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="bg-amber-600/10 p-2 rounded-lg shrink-0">
                 <CiSettings className="w-6 h-6 text-amber-500" />
               </div>
-              <div>
-                <h3 className="text-neutral-50 text-xl font-bold">
+              <div className="min-w-0">
+                <h3 className="text-neutral-50 text-lg sm:text-xl font-bold truncate">
                   Configurações
                 </h3>
-                <p className="text-neutral-400 text-sm">
+                <p className="text-neutral-400 text-xs sm:text-sm truncate">
                   Gerencie serviços e horários de atendimento
                 </p>
               </div>
             </div>
             <button
+              type="button"
               onClick={onClose}
               disabled={isLoading}
-              className="p-2 hover:bg-neutral-800 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+              aria-label="Fechar configurações"
+              className="p-2 hover:bg-neutral-800 rounded-lg transition-colors cursor-pointer disabled:opacity-50 shrink-0"
             >
               <BiX className="w-6 h-6 text-neutral-400" />
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-8 custom-scrollbar overscroll-contain">
             {errorMessage && (
-              <div className="bg-red-900/20 border border-red-500/30 text-red-400 p-4 rounded-lg text-sm flex items-center justify-between">
+              <div className="bg-red-900/20 border border-red-500/30 text-red-400 p-4 rounded-lg text-sm flex items-center justify-between gap-3">
                 <span>{errorMessage}</span>
                 <button
+                  type="button"
                   onClick={() => setErrorMessage(null)}
-                  className="text-red-400 hover:text-red-300"
+                  className="text-red-400 hover:text-red-300 shrink-0"
                 >
                   <BiX className="w-5 h-5" />
                 </button>
@@ -276,9 +330,12 @@ export default function SettingsModal({
               </div>
 
               {isAddingService ? (
-                <div className="bg-neutral-800 border border-neutral-700 rounded-lg p-4 md:p-6 mb-6">
-                  <h4 className="text-neutral-50 text-lg mb-4">
-                    {editingServiceId
+                <div
+                  ref={formCardRef}
+                  className="bg-neutral-800 border border-neutral-700 rounded-lg p-4 md:p-6 mb-6"
+                >
+                  <h4 className="text-neutral-50 text-lg font-semibold mb-4">
+                    {editingServiceId !== null
                       ? "Editar Serviço"
                       : "Adicionar Novo Serviço"}
                   </h4>
@@ -355,7 +412,8 @@ export default function SettingsModal({
                           <input
                             id="service-duration"
                             type="number"
-                            min="0"
+                            min="1"
+                            step="1"
                             value={formData.duration}
                             onChange={(e) => {
                               setFormData({
@@ -378,23 +436,30 @@ export default function SettingsModal({
 
                     <div className="flex items-center gap-3 pt-2">
                       <button
-                        onClick={handleCancel}
+                        type="button"
+                        onClick={handleCancelServiceForm}
                         className="flex-1 px-4 py-3 bg-neutral-700 hover:bg-neutral-600 text-neutral-300 rounded-lg transition-colors font-medium cursor-pointer"
                       >
                         Cancelar
                       </button>
                       <button
+                        type="button"
                         onClick={handleAddOrEditService}
                         className="flex-1 px-4 py-3 font-medium text-sm bg-amber-600 hover:bg-amber-700 text-neutral-950 rounded-lg transition-colors cursor-pointer"
                       >
-                        {editingServiceId ? "Salvar" : "Adicionar"}
+                        {editingServiceId !== null ? "Salvar" : "Adicionar"}
                       </button>
                     </div>
                   </div>
                 </div>
               ) : (
                 <button
-                  onClick={() => setIsAddingService(true)}
+                  type="button"
+                  onClick={() => {
+                    setEditingServiceId(null);
+                    resetForm();
+                    setIsAddingService(true);
+                  }}
                   className="w-full flex items-center justify-center gap-2 bg-neutral-800/50 hover:bg-neutral-800 border border-neutral-700 border-dashed text-neutral-400 rounded-lg py-4 transition-all cursor-pointer"
                 >
                   <BiPlus /> Adicionar Novo Serviço
@@ -402,36 +467,47 @@ export default function SettingsModal({
               )}
 
               <div className="grid gap-3">
-                {localServices.map((service) => (
-                  <div
-                    key={service.id}
-                    className="bg-neutral-800/40 border border-neutral-800 rounded-lg p-4 flex items-center justify-between group hover:border-amber-600/30 transition-colors"
-                  >
-                    <div>
-                      <h5 className="text-neutral-100 font-medium">
-                        {service.name}
-                      </h5>
-                      <p className="text-xs text-neutral-500">
-                        R$ {Number(service.price).toFixed(2)} •{" "}
-                        {service.duration} min
-                      </p>
+                {localServices.map((service) => {
+                  const s = service as ServiceInput;
+                  const displayDuration = Number(
+                    s.duration ?? s.durationMinutes ?? 30,
+                  );
+                  const displayPrice = Number(s.price ?? 0);
+
+                  return (
+                    <div
+                      key={service.id}
+                      className="bg-neutral-800/40 border border-neutral-800 rounded-lg p-4 flex items-center justify-between group hover:border-amber-600/30 transition-colors"
+                    >
+                      <div>
+                        <h5 className="text-neutral-100 font-medium">
+                          {service.name}
+                        </h5>
+                        <p className="text-xs text-neutral-400">
+                          R$ {displayPrice.toFixed(2)} • {displayDuration} min
+                        </p>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleEditService(service)}
+                          aria-label={`Editar ${service.name}`}
+                          className="p-2 text-neutral-400 hover:text-amber-500 transition-colors cursor-pointer"
+                        >
+                          <FiEdit2 />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteService(service.id)}
+                          aria-label={`Excluir ${service.name}`}
+                          className="p-2 text-neutral-400 hover:text-red-500 transition-colors cursor-pointer"
+                        >
+                          <BsTrash2 />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => handleEditService(service)}
-                        className="p-2 text-neutral-400 hover:text-amber-500 transition-colors cursor-pointer"
-                      >
-                        <FiEdit2 />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteService(service.id)}
-                        className="p-2 text-neutral-400 hover:text-red-500 transition-colors cursor-pointer"
-                      >
-                        <BsTrash2 />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
 
@@ -592,18 +668,20 @@ export default function SettingsModal({
             </section>
           </div>
 
-          <div className="p-3 md:p-6 border-t border-neutral-800 bg-neutral-900 flex gap-4">
+          <div className="p-3 sm:p-6 border-t border-neutral-800 bg-neutral-900 flex gap-3 sm:gap-4 shrink-0">
             <button
+              type="button"
               onClick={onClose}
               disabled={isLoading}
-              className="flex-1 py-2 md:py-3 px-4 bg-neutral-800 hover:bg-neutral-700 text-sm md:text-base text-neutral-300 rounded-lg font-medium transition-colors cursor-pointer disabled:opacity-50"
+              className="flex-1 py-2.5 sm:py-3 px-4 bg-neutral-800 hover:bg-neutral-700 text-sm sm:text-base text-neutral-300 rounded-lg font-medium transition-colors cursor-pointer disabled:opacity-50"
             >
               Cancelar
             </button>
             <button
+              type="button"
               onClick={handleSave}
               disabled={isLoading || showSuccess}
-              className="flex-1 py-2 md:py-3 px-4 bg-amber-600 hover:bg-amber-700 text-sm md:text-base text-neutral-950 font-bold rounded-lg transition-colors shadow-lg shadow-amber-600/10 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+              className="flex-1 py-2.5 sm:py-3 px-4 bg-amber-600 hover:bg-amber-700 text-sm sm:text-base text-neutral-950 font-bold rounded-lg transition-colors shadow-lg shadow-amber-600/10 cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {isLoading ? (
                 <>
@@ -618,7 +696,7 @@ export default function SettingsModal({
         </div>
       </div>
 
-      {deletingServiceId && (
+      {deletingServiceId !== null && (
         <div
           className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
           onClick={cancelDelete}
@@ -651,6 +729,7 @@ export default function SettingsModal({
 
             <div className="flex gap-3">
               <button
+                type="button"
                 onClick={cancelDelete}
                 className="flex-1 px-4 py-3 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 rounded-lg transition-colors cursor-pointer"
               >
@@ -658,6 +737,7 @@ export default function SettingsModal({
               </button>
 
               <button
+                type="button"
                 onClick={confirmDelete}
                 className="flex-1 px-4 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors cursor-pointer"
               >

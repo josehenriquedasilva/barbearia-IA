@@ -215,8 +215,8 @@ export async function updateAppointmentsStatusAction() {
 
 export async function createManualAppointmentAction(data: {
   barberId: number | string;
-  date: string; // "YYYY-MM-DD"
-  time: string; // "HH:mm"
+  date: string;
+  time: string;
   serviceId: number | string;
   clientName: string;
 }) {
@@ -261,7 +261,6 @@ export async function createManualAppointmentAction(data: {
     const [year, month, day] = data.date.split("-").map(Number);
     const [hours, minutes] = data.time.split(":").map(Number);
 
-    // Mantém o fuso local / São Paulo (-03:00) de forma explícita
     const startTime = new Date(
       `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00-03:00`,
     );
@@ -270,11 +269,17 @@ export async function createManualAppointmentAction(data: {
       return { success: false, error: "Horário inválido." };
     }
 
+    if (startTime.getTime() < Date.now()) {
+      return {
+        success: false,
+        error: "Não é possível agendar para um horário que já passou.",
+      };
+    }
+
     const endTime = new Date(
       startTime.getTime() + service.durationMinutes * 60 * 1000,
     );
 
-    // Verifica conflito de horário para o barbeiro
     const conflictingAppointment = await prisma.appointment.findFirst({
       where: {
         shopId: user.shopId,
